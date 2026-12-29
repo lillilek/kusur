@@ -33,3 +33,23 @@ global.window=global;require('../assets/corpus-render.js');
 const copied=CorpusRender.plain(doc);assert(copied.includes('A-X / B-Y'),'copied glosses retain explicit boundaries');
 assert(CorpusRender.article(fallback,{'p0.0.0':[[0,4]]}).includes('<mark>noun</mark>'));
 console.log('PASS: normalization offsets, regex, exact gloss, alternatives, sequences, distance, negation');
+const frequencies=require('../assets/frequencies.js');
+const {texts,stats}=require('../data/static-corpus.json');
+const sentences=texts.flatMap(t=>t.sentences);
+assert.equal(frequencies([doc],'l').counts.get('root'),1,'one word, multiple analyses');
+assert.equal(frequencies([doc],'w').tokens,2,'punctuation is not a token');
+assert.equal(spans('b-aʕá','w','baʕa',{whole:true}),null);
+assert.deepEqual(spans('-PL','g','PL',{whole:true}),[[1,3]]);
+for(const field of ['g','w','l']){
+ const {counts,tokens}=frequencies(sentences,field);
+ assert.equal(tokens,stats.words);
+ for(const [term,count] of counts){
+  const found=search(sentences,{...opts,whole:true,q:term,fields:[field]});
+  let words=0;
+  for(const [,hits] of found){
+   words+=new Set(Object.keys(hits).map(k=>k.split('.')[0])).size;
+  }
+  assert.equal(words,count,field+' '+term);
+ }
+}
+console.log('PASS: all frequency links match the word counts');

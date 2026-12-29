@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Кусурский диалект · Статистика корпуса</title>
+    <link rel="stylesheet" href="assets/style.css" />
+    <script defer src="assets/site-ui.js"></script>
+    <script defer src="assets/frequencies.js"></script>
+    <script defer src="assets/statistics.js"></script>
+  </head>
+  <body>
+    <header id="site-header"><div class="header-inner"></div></header>
+    <main>
+      <div class="page-intro">
+        <h2>Статистика корпуса</h2>
+        <a href="corpus.html">К поиску по корпусу →</a>
+      </div>
+      <div class="comparisons" hidden>
+        <label
+          >Что считать<select id="unit">
+            <option value="w">Словоформы</option>
+            <option value="l">Леммы морфем</option>
+            <option value="g">Глоссы</option>
+          </select></label
+        >
+        <label>Первая выборка<select id="left"></select></label>
+        <label>Вторая выборка<select id="right"></select></label>
+        <label
+          >Сортировка<select id="sort">
+            <option value="left">По первой выборке</option>
+            <option value="right">По второй выборке</option>
+            <option value="abc">По алфавиту</option>
+          </select></label
+        >
+      </div>
+      <div class="search-row">
+        <input
+          id="query"
+          type="search"
+          aria-label="Поиск по списку частот"
+          placeholder="Поиск по списку частот"
+          spellcheck="false"
+        /><button id="clear">Очистить</button>
+      </div>
+      <p>
+        Числа показывают, в скольких словах встретилось значение. Полосы показывают частоту на 1000 слов.
+        Нажмите на число, чтобы открыть примеры.
+      </p>
+      <details>
+        <summary>Как считаются частоты</summary>
+        <p>
+          Учитываются только глоссированные тексты. Знаки препинания исключены. Повторы одной глоссы или леммы
+          внутри слова считаются один раз, в том числе при нескольких разборах. В леммы входят основы и
+          аффиксы. Сохраняются регистр и ударение. У глосс убираются крайние дефисы и знаки равенства.
+          Пропуски не попадают в список.
+        </p>
+      </details>
+      <div class="status-row">
+        <output id="status">Загрузка…</output><button id="csv" disabled>Скачать выдачу CSV</button>
+      </div>
+      <table class="data-table stats-table">
+        <thead>
+          <tr>
+            <th id="term"></th>
+            <th id="head-left"></th>
+            <th id="head-right"></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <button id="more" hidden>Показать ещё</button>
+    </main>
+    <footer></footer>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Кусурский диалект · О нас</title>
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body>
+    <header id="site-header"><div class="header-inner"></div></header>
+    <main class="about">
+      <h1>Участники экспедиции</h1>
+      <ul class="participants">
+        <li>Макс Меленченко<sup>*</sup></li>
+        <li>Ася Алексеева<sup>*</sup></li>
+        <li>Ахмед Дугричилов<sup>*</sup></li>
+        <li>Юра Коряков<sup>^</sup></li>
+        <li>Тимур Майсак<sup>*^</sup></li>
+        <li>Лена Миронова<sup>*</sup></li>
+        <li>Варя Николаева</li>
+        <li>Лиля Файзеева</li>
+        <li>Константин Филатов<sup>@</sup></li>
+        <li>Диана Хаялеева<sup>*</sup></li>
+      </ul>
+      <ul class="affiliations" aria-label="Организации">
+        <li><sup>*</sup> — НИУ ВШЭ</li>
+        <li><sup>^</sup> — ИЯз РАН</li>
+        <li><sup>@</sup> — ИЛИ РАН</li>
+      </ul>
+      <section class="contacts">
+        <h2>Контакты</h2>
+        <address>
+          <a href="mailto:lilya.fayzeeva@yandex.ru">lilya.fayzeeva@yandex.ru</a>
+          <a href="mailto:diana.khayaleeva@gmail.com">diana.khayaleeva@gmail.com</a>
+        </address>
+      </section>
+    </main>
+    <footer></footer>
+    <script src="assets/site-ui.js"></script>
+    <script>
+      document.querySelector('.header-inner').innerHTML = SiteUI.brand('about');
+      SiteUI.footer();
+    </script>
+  </body>
+</html>

@@ -6,7 +6,7 @@
 const fields=['w','s','l','f','g','p','r'];
 function fold(text,field,o){
  if(o.regex)return o.marks?KusurSearch.withoutMarks(text):text.normalize('NFC');
- return KusurSearch.plain(text,{id:field,word:['w','s','l','f'].includes(field),ru:field==='r'},o.marks);
+ return KusurSearch.plain(text,typeof field==="object"?field:{id:field,word:['w','s','l','f'].includes(field),ru:field==='r'},o.marks);
 }
 function mapped(raw,field,o){
  raw=raw.normalize('NFC');let text='',map=[];
@@ -18,6 +18,13 @@ function mapped(raw,field,o){
 }
 function spans(raw,field,query,o){
  if(!query)return null;
+ if(o.whole){
+  const text=raw.normalize('NFC');
+  const term=field==='g'?text.trim().replace(/^[-=]+|[-=]+$/g,''):text.trim();
+  if(term!==query.trim().normalize('NFC'))return null;
+  const start=text.indexOf(term);
+  return [[start,start+term.length]];
+ }
  const {text,map}=mapped(raw,field,o);let found=[],matched=false;
  const needle=fold(query,field,o);
  if(o.regex){
@@ -95,7 +102,7 @@ function search(docs,o){
   });
   if(!selected.size||!simple)continue;
   for(const j of accepted)hits['w'+j]=[[0,s.w[j].f.length]];
-  if(a.translation)hits.r=spans(s.r,'r',a.translation,{...o,regex:false})||[];
+  if(a.translation)hits.r=spans(s.r,'r',a.translation,{...o,regex:false,whole:false})||[];
   if(o.entry)s.w.forEach((w,j)=>{if(w.a.some(an=>an.some(m=>m.entry===o.entry)))hits['w'+j]=[[0,w.f.length]];});
   result.push([i,hits]);
  }
