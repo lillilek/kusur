@@ -1,6 +1,7 @@
 /* Reader controls adapted from the Itelmen reader. */
 'use strict';
 (async () => {
+  if (SiteUI.localPreview('static-corpus')) return;
   const el = (id) => document.getElementById(id),
     { esc, article, plain } = CorpusRender;
   const params = new URLSearchParams(location.search),

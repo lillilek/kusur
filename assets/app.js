@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  if (SiteUI.localPreview('dictionary')) return;
   const { $, esc, mount, bindSearch, load, loadError } = KusurUI;
   mount('dictionary');
   let hits = {},

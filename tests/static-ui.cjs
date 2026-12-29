@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
 (async()=>{
  const server=http.createServer((req,res)=>{
   let relative;try{relative=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\//,'')||'index.html';}catch{res.writeHead(400).end();return;}
-  if(!/^(?:assets\/[^/]+\.(?:js|css|webp|svg)|assets\/fonts\/[^/]+\.woff2|data\/[^/]+\.(?:csv|json)|(?:index|dictionary|statistics|texts|corpus|glossary)\.html)$/.test(relative)){res.writeHead(404).end();return;}
+  if(!/^(?:assets\/[^/]+\.(?:js|css|webp|svg)|assets\/fonts\/[^/]+\.woff2|data\/[^/]+\.(?:csv|json)|(?:index|dictionary|statistics|texts|corpus|glossary|about)\.html)$/.test(relative)){res.writeHead(404).end();return;}
   fs.readFile(path.join(root,relative),(e,data)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(relative)]||'text/plain; charset=utf-8'});res.end(e?'Not found':data);});
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -17,14 +17,44 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   fs.mkdirSync(path.join(root,'.private'),{recursive:true});
   const settled=()=>page.waitForFunction(()=>document.getElementById('status')?.textContent.startsWith('Найдено'));
+  const preview='http://127.0.0.1:8767/';
+  const localFile=require('node:url').pathToFileURL(path.join(root,'corpus.html')).href+'?query=AOR#example';
+  await page.route(preview+'kusur-preview',r=>r.abort());
+  await page.goto(localFile);
+  assert.equal(await page.locator('main [role="status"] a').getAttribute('href'),preview+'corpus.html?query=AOR#example');
+  await page.unroute(preview+'kusur-preview');
   for(const width of [1280,375]){
    await page.setViewportSize({width,height:950});
-   for(const filename of ['corpus.html','index.html','dictionary.html','texts.html','glossary.html','statistics.html']){
+   for(const filename of ['corpus.html','index.html','dictionary.html','texts.html','glossary.html','statistics.html','about.html']){
     await page.goto(origin+'/'+filename);
     if(filename==='index.html'){
      await page.waitForFunction(()=>document.querySelector('#entries').textContent && document.querySelector('.panorama').naturalWidth>0);
+     assert.equal(await page.locator('figcaption').innerText(),'кутан Камбулат, март 2026');
+     assert(await page.evaluate(()=>{
+      const photo=document.querySelector('.panorama');
+      return Math.abs(photo.height-photo.width*photo.naturalHeight/photo.naturalWidth)<1 &&
+       document.querySelector('figcaption').getBoundingClientRect().bottom<=document.querySelector('.welcome h1').getBoundingClientRect().top;
+     }), 'Full photo above text at '+width);
+     assert.equal(await page.locator('.project-intro p').count(),2);
+     assert.equal(await page.locator('.directory h2').count(),4);
+     assert.equal(await page.locator('.directory p').count(),0);
+     assert.deepEqual(await page.locator('.directory span').evaluateAll(nodes=>nodes.map(n=>n.id)),['entries','sentences']);
+    }else if(filename==='about.html'){
+     assert.equal(await page.locator('nav [aria-current="page"]').textContent(),'О нас');
+     assert.equal(await page.locator('.participants li').count(),10);
+     assert.deepEqual(await page.locator('.contacts a').evaluateAll(links=>links.map(a=>a.href)),
+       ['mailto:lilya.fayzeeva@yandex.ru','mailto:diana.khayaleeva@gmail.com']);
     }else await settled();
-    assert.equal(await page.locator('nav a').count(),5);
+    await page.evaluate(()=>document.fonts.ready);
+    for(const family of ['Literata','Onest']){
+     assert(await page.evaluate(name=>Array.from(document.fonts).some(f=>f.family===name&&f.status==='loaded'),family),
+      filename+' missing font '+family);
+    }
+    assert.equal((await page.locator('.brand').textContent()).trim(),'');
+    assert.equal(await page.locator('.brand img').getAttribute('src'),'assets/logo.svg');
+    assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'assets/logo.svg');
+    assert.equal(await page.locator('nav a').count(),6);
+    assert.equal(await page.locator('nav a[href="about.html"]').count(),1);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),filename+' overflow '+width);
     if(width===375&&await page.locator('.mobile-options').count()){
      await page.click('.mobile-options');
@@ -103,6 +133,6 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
   await page.waitForFunction(()=>document.getElementById('error').textContent.includes('слишком долго'),{},{timeout:10000});
   await page.click('#clear');await settled();assert.equal(await page.locator('.corpus-example').count(),payload.stats.sentences);
   assert.deepEqual(errors,[]);
-  console.log('PASS: 6 pages, CSV, frequencies, filters, desktop/mobile, highlights, URL, context, KWIC, clipboard, saved set, TSV, keyboard, dictionary links, glossary, invalid/slow regex recovery');
+  console.log('PASS: 7 pages, CSV, frequencies, filters, desktop/mobile, highlights, URL, context, KWIC, clipboard, saved set, TSV, keyboard, dictionary links, glossary, invalid/slow regex recovery');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

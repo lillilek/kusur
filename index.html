@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
   <head>
-    <link rel="icon" type="image/svg+xml" href="assets/mountains.svg" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Кусурский диалект аварского языка · Словарь и корпус</title>
@@ -22,15 +22,33 @@
   <body class="home">
     <header id="site-header"><div class="header-inner"></div></header>
     <main>
-      <img
-        class="panorama"
-        src="assets/mountains.webp"
-        width="2172"
-        height="724"
-        alt="Иллюстрация горного аула над речной долиной"
-      />
+      <figure class="home-photo">
+        <img
+          class="panorama"
+          src="assets/birds.webp"
+          width="1800"
+          height="1194"
+          alt="Птицы на проводе над сельскими домами и полем"
+        />
+        <figcaption>кутан Камбулат, март 2026</figcaption>
+      </figure>
       <section class="welcome">
         <h1>Кусурский диалект аварского языка</h1>
+        <div class="project-intro">
+          <p>
+            Добро пожаловать на сайт проекта, посвящённого кусурскому диалекту аварского языка.
+            Он относится к южной группе аварских диалектов и является малоописанным.
+            Основная фундаментальная работа, посвящённая диалекту,&nbsp;— небольшая
+            <a href="https://inion.ru/site/assets/files/6027/bu_iazykoznanie_2021-5.pdf#page=33"
+              title="Библиографическая запись в указателе ИНИОН РАН (PDF, с. 33)">грамматика Исака&nbsp;Исакова</a>,
+            изданная в 2020 году.
+          </p>
+          <p>
+            Исконное место распространения диалекта&nbsp;— село Кусур Рутульского района.
+            В 1951 году для жителей горных сёл Кусур и Мухах был основан кутан Камбулат,
+            расположенный на территории Бабаюртовского района. Сейчас там и проживают кусурцы.
+          </p>
+        </div>
         <form action="dictionary.html" role="search">
           <select id="where" aria-label="Где искать">
             <option value="dictionary.html">В словаре</option>
@@ -54,26 +72,20 @@
         </p>
       </section>
       <section class="directory" aria-label="Разделы проекта">
-        <a href="dictionary.html"
-          ><h2>Словарь</h2>
+        <a href="dictionary.html">
+          <h2>Словарь</h2>
           <span id="entries"></span>
-          <p>Кириллица и латиница, грамматические пометы, значения и примеры.</p></a
-        >
-        <a href="corpus.html"
-          ><h2>Корпус</h2>
+        </a>
+        <a href="corpus.html">
+          <h2>Корпус</h2>
           <span id="sentences"></span>
-          <p>Морфемный разбор, глоссы и перевод. Поиск по сочетаниям слов и морфем.</p></a
-        >
-        <a href="texts.html"
-          ><h2>Тексты</h2>
-          <span id="texts"></span>
-          <p>Параллельные транскрипции с переводом, временными метками и примечаниями.</p></a
-        >
-        <a href="glossary.html"
-          ><h2>Глоссы</h2>
-          <span id="labels"></span>
-          <p>Указатель обозначений со ссылками на примеры в корпусе.</p></a
-        >
+        </a>
+        <a href="texts.html">
+          <h2>Тексты</h2>
+        </a>
+        <a href="glossary.html">
+          <h2>Глоссы</h2>
+        </a>
       </section>
     </main>
     <footer></footer>

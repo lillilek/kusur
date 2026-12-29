@@ -1,5 +1,6 @@
 'use strict';
 (async () => {
+  if (SiteUI.localPreview('glossary')) return;
   const el = (id) => document.getElementById(id),
     esc = CorpusRender.esc;
   el('brand').outerHTML = SiteUI.brand('glossary');

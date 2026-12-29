@@ -1,6 +1,7 @@
 'use strict';
 document.querySelector('.header-inner').innerHTML = SiteUI.brand('home');
 SiteUI.footer();
+SiteUI.localPreview('home');
 const where = document.getElementById('where');
 function setTarget() {
   where.form.action = where.value;
@@ -13,10 +14,13 @@ function setTarget() {
 }
 where.onchange = setTarget;
 window.addEventListener('pageshow', setTarget);
-const count = (id, label, value) => {
-  document.getElementById(id).textContent = label + ' · ' + value.toLocaleString('ru');
-};
+const plurals = new Intl.PluralRules('ru');
+function count(value, one, few, many) {
+  const form = { one, few, many }[plurals.select(value)];
+  return value.toLocaleString('ru') + ' ' + form;
+}
 async function summary(file, render) {
+  if (location.protocol === 'file:') return;
   try {
     const response = await fetch('data/' + file);
     if (response.ok)
@@ -25,10 +29,11 @@ async function summary(file, render) {
     console.warn('Не удалось получить статистику', file, error);
   }
 }
-summary('Kusur_dict.csv', (data) => count('entries', 'Статьи', data.length));
-summary('corpus.json', (data) => count('texts', 'Транскрипции', data.files.length));
-summary('static-corpus.json', (data) => {
-  document.getElementById('sentences').textContent =
-    `Тексты · ${data.stats.texts} / Предложения · ${data.stats.sentences}`;
-  count('labels', 'Обозначения', data.glossary.length);
+summary('Kusur_dict.csv', (data) => {
+  document.getElementById('entries').textContent = count(data.length, 'статья', 'статьи', 'статей');
+});
+summary('static-corpus.json', ({ stats }) => {
+  const texts = count(stats.texts, 'текст', 'текста', 'текстов');
+  const sentences = count(stats.sentences, 'предложение', 'предложения', 'предложений');
+  document.getElementById('sentences').textContent = texts + ', ' + sentences;
 });

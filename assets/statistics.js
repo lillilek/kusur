@@ -1,5 +1,6 @@
 'use strict';
 (async () => {
+  if (SiteUI.localPreview('statistics')) return;
   const el = (id) => document.getElementById(id);
   document.querySelector('.header-inner').innerHTML = SiteUI.brand('statistics');
   SiteUI.footer();

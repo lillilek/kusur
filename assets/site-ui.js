@@ -7,15 +7,46 @@ window.SiteUI = (() => {
     ['texts', 'texts.html', 'Тексты'],
     ['glossary', 'glossary.html', 'Глоссы'],
     ['statistics', 'statistics.html', 'Статистика'],
+    ['about', 'about.html', 'О нас'],
   ];
   const brand = (mode) => `<div class="brand-row">
-  <a class="brand" href="index.html" aria-label="Кусур · Главная">
-   <img width="50" height="34" src="assets/mountains.svg" alt="">Кусур</a>
+  <a class="brand" href="index.html" aria-label="Главная" title="Главная">
+   <img width="48" height="36" src="assets/logo.svg" alt=""></a>
   <nav aria-label="Разделы сайта">${pages.map(([id, url, title]) => `<a href="${url}" ${mode === id ? 'aria-current="page"' : ''}>${title}</a>`).join('')}</nav>
  </div>`;
   function footer() {
     document.querySelector('footer').innerHTML =
       '<a href="index.html">Кусурский диалект аварского языка</a><a href="https://github.com/lillilek/kusur">Проект на GitHub ↗</a>';
+  }
+  // Browsers block fetch and search workers on file:// pages.
+  function localPreview(mode) {
+    if (location.protocol !== 'file:') return false;
+    const base = 'http://127.0.0.1:8767/';
+    const file = pages.find(([id]) => id === mode)?.[1] || 'index.html';
+    const url = base + file + location.search + location.hash;
+    const main = document.querySelector('main');
+    if (mode !== 'home') {
+      document.getElementById('site-header').innerHTML = `<div class="header-inner">${brand(mode)}</div>`;
+      footer();
+      main.replaceChildren();
+    }
+    const note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    note.textContent = 'Проверяем локальный сервер…';
+    main.prepend(note);
+    fetch(base + 'kusur-preview', { cache: 'no-store', signal: AbortSignal.timeout(2500) })
+      .then(async (response) => {
+        if (!response.ok || (await response.text()) !== 'kusur-preview') throw Error();
+        location.replace(url);
+      })
+      .catch(() => {
+        const link = document.createElement('a');
+        link.href = url;
+        link.textContent = 'Открыть страницу на локальном сервере';
+        note.textContent = 'Для поиска запустите в папке проекта OPEN-STATIC-CORPUS.command на Mac или OPEN-STATIC-CORPUS.cmd в Windows. ';
+        note.append(link);
+      });
+    return true;
   }
   function observe() {
     const header = document.getElementById('site-header');
@@ -92,5 +123,5 @@ window.SiteUI = (() => {
         if ((/[\p{L}\p{M}]/u.test(c) && !/[a-zа-яё]/i.test(c)) || /[ʼ’]/.test(c)) chars.add(c);
     return [...chars];
   }
-  return { brand, footer, observe, keyboard, csv, letters };
+  return { brand, footer, localPreview, observe, keyboard, csv, letters };
 })();
