@@ -20,7 +20,7 @@ window.CorpusRender=(()=>{
     const glossHTML=m.g==='?'?gloss:`<a href="corpus.html?query=${encodeURIComponent(m.g.replace(/^[-=]+|[-=]+$/g,''))}&fields=g&exact=1">${gloss}</a>`;
     return `<span class="morpheme"><span class="morph-form">${mark(m.f,hits['f'+key])}</span><span class="morph-gloss">${/^[-=]/.test(m.g)?'':esc(left)}${glossHTML}${/[-=]$/.test(m.g)?'':esc(right)}</span></span>`;
    }).join('');
-   const lemma=analysis.map((m,mi)=>{const text=mark(m.l||'?',hits['l'+j+'.'+ai+'.'+mi]);return m.entry?`<a href="index.html#${encodeURIComponent(m.entry)}">${text}</a>`:text;}).join(' · ');
+   const lemma=analysis.map((m,mi)=>{const text=mark(m.l||'?',hits['l'+j+'.'+ai+'.'+mi]);return m.entry?`<a href="dictionary.html#${encodeURIComponent(m.entry)}">${text}</a>`:text;}).join(' · ');
    const hasLemmaHit=analysis.some((_,mi)=>Object.hasOwn(hits,'l'+j+'.'+ai+'.'+mi)||Object.hasOwn(hits,'p'+j+'.'+ai+'.'+mi));
    const morphPOS=analysis.map((m,mi)=>m.p?mark(m.p,hits['p'+j+'.'+ai+'.'+mi]):'').filter(Boolean).join(' · ');
    return `<div class="analysis-variant">${w.a.length>1?`<span class="variant-label">Вариант ${ai+1}</span>`:''}<span class="parts">${parts}</span><details class="word-details" ${hasLemmaHit||hits['p'+j]?'open':''}><summary>Леммы и часть речи</summary><p>${lemma}</p><p>${mark(w.p||'?',hits['p'+j])}</p><p>${morphPOS}</p></details></div>`;

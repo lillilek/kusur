@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class PublicHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         name = unquote(urlsplit(self.path).path).lstrip('/') or 'index.html'
-        if not re.fullmatch(r'(?:assets/[^/]+\.(?:css|js)|data/[^/]+\.(?:json|csv)|(?:index|corpus|texts|glossary)\.html)', name):
+        if not re.fullmatch(r'(?:assets/[^/]+\.(?:css|js|webp|svg)|assets/fonts/[^/]+\.woff2|data/[^/]+\.(?:json|csv)|(?:index|dictionary|statistics|corpus|texts|glossary)\.html)', name):
             self.send_error(404)
             return None
         target=(ROOT/name).resolve()

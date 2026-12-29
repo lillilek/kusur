@@ -1,3 +1,81 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Словарь и корпус кусурского диалекта аварского языка"><title>Кусурский диалект · Словарь</title><link rel="stylesheet" href="assets/style.css?v=20261025"><link rel="stylesheet" href="assets/static-corpus.css"><script defer src="assets/site-ui.js"></script><script defer src="assets/corpus-render.js"></script><script defer src="assets/search.js?v=20261017"></script><script defer src="assets/shared.js?v=20261025"></script><script defer src="assets/app.js?v=20261017"></script></head>
-<body><header id="site-header"></header><main><noscript>Для поиска включите JavaScript. <a href="index.html">Словарь</a> · <a href="texts.html">Тексты</a> · <a href="corpus.html">Корпус</a></noscript><div class="page-intro"><h2>Словарь</h2><p id="data-summary">Загрузка данных…</p></div><div id="error" role="alert" hidden></div><table class="data-table dictionary-table"><caption class="sr-only">Словарь кусурского диалекта аварского языка</caption><colgroup><col style="width:18%"><col style="width:13%"><col style="width:25%"><col style="width:25%"><col style="width:19%"></colgroup><thead><tr><th scope="col">Слово</th><th scope="col">Грамматика</th><th scope="col">Значения</th><th scope="col">Примеры</th><th scope="col">Примечания и источники</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" hidden><p>Ничего не найдено</p><button id="reset" type="button">Очистить запрос</button></div><div id="more-wrap"><button id="more" type="button" hidden>Показать ещё 150 записей</button><p id="shown"></p></div></main><footer>Кусурский диалект аварского языка · <a href="index.html">Словарь</a> · <a href="texts.html">Тексты</a> · <a href="corpus.html">Корпус</a></footer><dialog id="search-help" aria-label="Подсказки по поиску"></dialog></body></html>
+<html lang="ru">
+  <head>
+    <link rel="icon" type="image/svg+xml" href="assets/mountains.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Кусурский диалект аварского языка · Словарь и корпус</title>
+    <meta
+      name="description"
+      content="Словарь, транскрипции с переводом и глоссированные тексты на кусурском диалекте аварского языка."
+    />
+    <script>
+      // The dictionary used to live at the root of the site.
+      if (location.hash.startsWith('#kus-') || new URLSearchParams(location.search).has('query'))
+        location.replace('dictionary.html' + location.search + location.hash);
+    </script>
+    <link rel="stylesheet" href="assets/style.css" />
+    <script defer src="assets/site-ui.js"></script>
+    <script defer src="assets/search.js"></script>
+    <script defer src="assets/home.js"></script>
+  </head>
+  <body class="home">
+    <header id="site-header"><div class="header-inner"></div></header>
+    <main>
+      <img
+        class="panorama"
+        src="assets/mountains.webp"
+        width="2172"
+        height="724"
+        alt="Иллюстрация горного аула над речной долиной"
+      />
+      <section class="welcome">
+        <h1>Кусурский диалект аварского языка</h1>
+        <form action="dictionary.html" role="search">
+          <select id="where" aria-label="Где искать">
+            <option value="dictionary.html">В словаре</option>
+            <option value="corpus.html">В корпусе</option>
+            <option value="texts.html">В текстах</option>
+            <option value="glossary.html">В глоссарии</option>
+          </select>
+          <input
+            type="search"
+            name="query"
+            aria-label="Запрос"
+            placeholder="Слово или перевод"
+            spellcheck="false"
+          />
+          <button>Найти <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="try">
+          Например, <a href="dictionary.html?query=год">год</a>,
+          <a href="dictionary.html?query=son">son</a> или
+          <a href="corpus.html?fields=g&amp;exact=1&amp;query=AOR">глосса AOR</a>
+        </p>
+      </section>
+      <section class="directory" aria-label="Разделы проекта">
+        <a href="dictionary.html"
+          ><h2>Словарь</h2>
+          <span id="entries"></span>
+          <p>Кириллица и латиница, грамматические пометы, значения и примеры.</p></a
+        >
+        <a href="corpus.html"
+          ><h2>Корпус</h2>
+          <span id="sentences"></span>
+          <p>Морфемный разбор, глоссы и перевод. Поиск по сочетаниям слов и морфем.</p></a
+        >
+        <a href="texts.html"
+          ><h2>Тексты</h2>
+          <span id="texts"></span>
+          <p>Параллельные транскрипции с переводом, временными метками и примечаниями.</p></a
+        >
+        <a href="glossary.html"
+          ><h2>Глоссы</h2>
+          <span id="labels"></span>
+          <p>Указатель обозначений со ссылками на примеры в корпусе.</p></a
+        >
+      </section>
+    </main>
+    <footer></footer>
+  </body>
+</html>
