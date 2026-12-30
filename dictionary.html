@@ -12,9 +12,76 @@
     <script defer src="assets/corpus-render.js"></script>
     <script defer src="assets/search.js"></script>
     <script defer src="assets/shared.js"></script>
+    <link rel="stylesheet" href="assets/dictionary.css" />
+    <script defer src="assets/dictionary-filters.js"></script>
     <script defer src="assets/app.js"></script>
   </head>
-  <body>
+  <body class="dictionary">
+    <template id="dictionary-controls">
+      <div class="pattern-hint">
+        <span id="simple-hint"
+          ><code>.</code> один символ <span>·</span> <code>*</code> любое число символов</span
+        >
+        <span id="regex-hint" hidden>Регулярное выражение · <code>.*</code> любое число символов</span>
+        <button id="open-help" type="button" aria-haspopup="dialog">Примеры поиска</button>
+      </div>
+      <div id="dict-controls">
+        <div class="dict-row">
+          <div class="script-group" role="radiogroup" aria-label="Графика">
+            <label><input type="radio" name="script" value="both" checked /><span>Обе графики</span></label>
+            <label><input type="radio" name="script" value="cyrillic" /><span>Кириллица</span></label>
+            <label><input type="radio" name="script" value="latin" /><span>Латиница</span></label>
+          </div>
+          <details class="picker" id="area-picker">
+            <summary><span id="scope-name">Слово и значения</span></summary>
+            <div class="picker-panel">
+              <strong>Область поиска</strong>
+              <div id="presets">
+                <button data-preset="default">По умолчанию</button>
+                <button data-preset="word">Только слово</button>
+                <button data-preset="meaning">Только значения</button>
+                <button id="select-all">Все поля</button>
+                <button id="select-none">Снять все</button>
+              </div>
+              <div id="areas"></div>
+            </div>
+          </details>
+          <select id="match" aria-label="Тип совпадения">
+            <option value="contains">Содержит</option>
+            <option value="start">Начинается с</option>
+            <option value="end">Заканчивается на</option>
+            <option value="exact">Целиком</option>
+          </select>
+          <details class="picker" id="options-picker">
+            <summary>Настройки</summary>
+            <div class="picker-panel">
+              <label><input id="ignore-marks" type="checkbox" />Не учитывать диакритику</label>
+              <label><input id="regex" type="checkbox" />Регулярное выражение</label>
+            </div>
+          </details>
+        </div>
+        <div class="dict-row facets">
+          <span class="facet-label">Фильтры</span>
+          <details class="picker" id="pos-filter">
+            <summary>Часть речи</summary>
+            <div class="picker-panel"></div>
+          </details>
+          <details class="picker" id="source-filter">
+            <summary>Источник</summary>
+            <div class="picker-panel"></div>
+          </details>
+          <details class="picker" id="list-filter">
+            <summary>Списки</summary>
+            <div class="picker-panel"></div>
+          </details>
+          <details class="picker" id="content-filter">
+            <summary>Состав статьи</summary>
+            <div class="picker-panel"></div>
+          </details>
+          <div id="active-filters"></div>
+        </div>
+      </div>
+    </template>
     <header id="site-header"></header>
     <main>
       <noscript
@@ -50,7 +117,7 @@
       </table>
       <div id="empty" hidden>
         <p>Ничего не найдено</p>
-        <button id="reset" type="button">Очистить запрос</button>
+        <button id="reset" type="button">Сбросить запрос и фильтры</button>
       </div>
       <div id="more-wrap">
         <button id="more" type="button" hidden>Показать ещё 150 записей</button>

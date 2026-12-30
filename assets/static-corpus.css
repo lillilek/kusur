@@ -281,3 +281,17 @@ body.embed .corpus-example {
 #top b {
   color: var(--rust);
 }
+.stem-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.stem-link.tentative {
+  color: var(--rust);
+  text-decoration-style: dashed;
+}
+.link-note {
+  font-size: 14px;
+  color: var(--rust);
+  margin: 8px 0 0;
+}

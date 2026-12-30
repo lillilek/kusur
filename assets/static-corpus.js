@@ -103,7 +103,7 @@
     for (const [i, hits] of found.slice(shown, shown + 30)) {
       const s = docs[i];
       if (s.textId !== last) html += `<h2 class="results-title">${esc(s.title)}</h2>`;
-      html += article(s, hits, { mode: el('mode').value, saved: saved.has(s.id) });
+      html += article(s, hits, { entry, mode: el('mode').value, saved: saved.has(s.id) });
       last = s.textId;
       shown++;
     }
@@ -151,6 +151,7 @@
     }
     const fail = (message) => {
       if (gen !== generation) return;
+      generation++;
       clearTimeout(timer);
       worker?.terminate();
       found = [];
@@ -164,6 +165,13 @@
     worker.onmessage = ({ data }) => {
       if (gen !== generation) return;
       clearTimeout(timer);
+      if (data.type === 'started') {
+        timer = setTimeout(
+          () => fail('Поиск остановлен: выражение выполняется слишком долго. Упростите его или нажмите «Очистить».'),
+          3000
+        );
+        return;
+      }
       worker.terminate();
       if (data.error) {
         fail('Ошибка запроса: ' + data.error);
@@ -201,12 +209,9 @@
             : 'Пример по этой ссылке отсутствует в текущей выгрузке.';
       }
     };
-    timer = setTimeout(
-      () =>
-        fail('Поиск остановлен: выражение выполняется слишком долго. Упростите его или нажмите «Очистить».'),
-      3000
-    );
-    worker.postMessage({ docs, options });
+    // Loading the worker and its imports can take longer than the query itself.
+    timer = setTimeout(() => fail('Не удалось запустить поиск вовремя. Перезагрузите страницу.'), 20000);
+    worker.postMessage({ docs, options, notifyStart: true });
   }
   function schedule(event) {
     if (event.target.id === 'measure') {

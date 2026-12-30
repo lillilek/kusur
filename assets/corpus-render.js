@@ -13,14 +13,40 @@ window.CorpusRender=(()=>{
   const left=form.match(/^[-=]+/)?.[0]||'',right=form.match(/[-=]+$/)?.[0]||'';
   return [left&&!(previous.endsWith('-')||previous.endsWith('='))?left:'',right];
  }
+ const tentative = {
+  stem: 'совпали основа и часть речи',
+  gloss: 'совпали значение и часть речи',
+  'no-pos': 'совпали форма и значение, часть речи не указана'
+ };
+ function dictionaryLink(m,text){
+  if(!m.entry)return text;
+  const why=tentative[m.link];
+  const title=why?'Возможная статья · '+why:'Открыть словарную статью';
+  return `<a class="stem-link${why?' tentative':''}" href="dictionary.html#${encodeURIComponent(m.entry)}" title="${esc(title)}">${text}</a>`;
+ }
+ function entryHits(s,id){
+  const hits={};
+  s.w.forEach((word,index)=>{
+   if(word.a.some(a=>a.some(m=>m.entry===id)))hits['w'+index]=[[0,word.f.length]];
+  });
+  return hits;
+ }
+ function reviewNote(s,id){
+  if(!id)return '';
+  const notes=new Set();
+  for(const w of s.w)for(const analysis of w.a)for(const m of analysis){
+   if(m.entry===id&&tentative[m.link])notes.add(`${esc(m.l||m.f)} «${esc(m.g)}» — ${tentative[m.link]}`);
+  }
+  return [...notes].map(note=>`<p class="link-note">Предварительная связь · ${note}</p>`).join('');
+ }
  function word(w,j,hits){
   const alternatives=w.a.map((analysis,ai)=>{
    const parts=analysis.map((m,mi)=>{
     const key=j+'.'+ai+'.'+mi,[left,right]=glossEdges(analysis,mi),gloss=mark(m.g,hits['g'+key]);
     const glossHTML=m.g==='?'?gloss:`<a href="corpus.html?query=${encodeURIComponent(m.g.replace(/^[-=]+|[-=]+$/g,''))}&fields=g&exact=1">${gloss}</a>`;
-    return `<span class="morpheme"><span class="morph-form">${mark(m.f,hits['f'+key])}</span><span class="morph-gloss">${/^[-=]/.test(m.g)?'':esc(left)}${glossHTML}${/[-=]$/.test(m.g)?'':esc(right)}</span></span>`;
+    return `<span class="morpheme"><span class="morph-form">${dictionaryLink(m,mark(m.f,hits['f'+key]))}</span><span class="morph-gloss">${/^[-=]/.test(m.g)?'':esc(left)}${glossHTML}${/[-=]$/.test(m.g)?'':esc(right)}</span></span>`;
    }).join('');
-   const lemma=analysis.map((m,mi)=>{const text=mark(m.l||'?',hits['l'+j+'.'+ai+'.'+mi]);return m.entry?`<a href="dictionary.html#${encodeURIComponent(m.entry)}">${text}</a>`:text;}).join(' · ');
+   const lemma=analysis.map((m,mi)=>dictionaryLink(m,mark(m.l||m.f||'?',hits['l'+j+'.'+ai+'.'+mi]))).join(' · ');
    const hasLemmaHit=analysis.some((_,mi)=>Object.hasOwn(hits,'l'+j+'.'+ai+'.'+mi)||Object.hasOwn(hits,'p'+j+'.'+ai+'.'+mi));
    const morphPOS=analysis.map((m,mi)=>m.p?mark(m.p,hits['p'+j+'.'+ai+'.'+mi]):'').filter(Boolean).join(' · ');
    return `<div class="analysis-variant">${w.a.length>1?`<span class="variant-label">Вариант ${ai+1}</span>`:''}<span class="parts">${parts}</span><details class="word-details" ${hasLemmaHit||hits['p'+j]?'open':''}><summary>Леммы и часть речи</summary><p>${lemma}</p><p>${mark(w.p||'?',hits['p'+j])}</p><p>${morphPOS}</p></details></div>`;
@@ -36,11 +62,11 @@ window.CorpusRender=(()=>{
   }
   if(s.w.length>60)content=`<details class="long-example" ${Object.keys(hits).length?'open':''}><summary>Разбор длинного примера (${s.w.length} токенов)</summary>${content}</details>`;
   const canonical='corpus.html#'+encodeURIComponent(s.id),context='corpus.html?scope='+encodeURIComponent(s.textId)+'#'+encodeURIComponent(s.id);
-  return `<article class="corpus-example" id="${esc((options.idPrefix||'')+s.id)}"><div class="sentence-heading"><a href="${canonical}">§ ${esc(s.n)}</a><a href="${context}">Контекст в полном тексте</a></div><p class="sentence-line">${mark(s.s,hits.s)}</p>${content}<p class="translation-line">${mark(s.r||'Перевод отсутствует',hits.r)}</p>${options.actions===false?'':`<div class="example-actions"><button data-copy="${esc(s.id)}">Скопировать пример</button><button data-save="${esc(s.id)}">${options.saved?'Убрать из подборки':'В подборку'}</button></div>`}</article>`;
+  return `<article class="corpus-example" id="${esc((options.idPrefix||'')+s.id)}"><div class="sentence-heading"><a href="${canonical}">§ ${esc(s.n)}</a><a href="${context}">Контекст в полном тексте</a></div>${reviewNote(s,options.entry)}<p class="sentence-line">${mark(s.s,hits.s)}</p>${content}<p class="translation-line">${mark(s.r||'Перевод отсутствует',hits.r)}</p>${options.actions===false?'':`<div class="example-actions"><button data-copy="${esc(s.id)}">Скопировать пример</button><button data-save="${esc(s.id)}">${options.saved?'Убрать из подборки':'В подборку'}</button></div>`}</article>`;
  }
  function plain(s){
   const layer=key=>s.w.map(w=>w.a.length?w.a.map(a=>a.map((m,i)=>{if(key!=='g')return m[key];const [left,right]=glossEdges(a,i);return (/^[-=]/.test(m.g)?'':left)+m.g+(/[-=]$/.test(m.g)?'':right);}).join('')).join(' / '):w.punct?w.f:'?').join(' ');
   return [s.s,layer('f'),layer('g'),s.r].join('\n');
  }
- return {esc,mark,article,plain};
+ return {esc,mark,article,plain,entryHits};
 })();

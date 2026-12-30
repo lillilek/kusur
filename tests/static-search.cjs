@@ -53,3 +53,41 @@ for(const field of ['g','w','l']){
  }
 }
 console.log('PASS: all frequency links match the word counts');
+
+const {sourceNames}=require('../assets/dictionary-filters.js');
+const {prepare, search:lookup}=KusurSearch;
+const entries=[
+  {'cyrillic orthography':'абзи','latin orthography':'abzi',variant:'абзу',meaning_1_rus:'сказать',pos:'verb'},
+  {'cyrillic orthography':'а-бáзи','latin orthography':'abázi',pos:'verb.PTCP'},
+  {'cyrillic orthography':'гьар***','latin orthography':'har***'},
+  {'cyrillic orthography':'кӀу́','latin orthography':'k’u',pos:'noun'},
+  {'cyrillic orthography':'ази','latin orthography':'azi',pos:'verbXPTCP'},
+];
+const dictIndex=prepare(entries);
+const find=(query,options={},hits)=>lookup(dictIndex,query,options,hits);
+assert.deepEqual(find('аб.и'),[0]);
+assert.deepEqual(find('ab*i'),[0,1]);
+assert.deepEqual(find('a*zi'),[0,1,4]);
+assert.deepEqual(find('аб*'),[0,1]);
+assert.deepEqual(find('*зи'),[0,1,4]);
+assert.deepEqual(find('з.',{match:'start'}),[]);
+assert.deepEqual(find('аз.',{match:'exact'}),[4]);
+assert.deepEqual(find('абзу',{selected:['variant'],script:'latin'}),[]);
+assert.deepEqual(find('сказать',{script:'latin'}),[0]);
+assert.deepEqual(find('abzi',{script:'cyrillic'}),[]);
+assert.deepEqual(find('к1.'),[3]);
+assert.deepEqual(find('\\*'),[2]);
+assert.deepEqual(find('verb\\.PTCP',{selected:['grammar']}),[1]);
+assert.deepEqual(find('verb.PTCP',{selected:['grammar']}),[1,4]);
+assert.deepEqual(find('^ab.*i$',{regex:true}),[0,1]);
+assert.throws(()=>find('[',{regex:true}));
+assert.deepEqual(find('['),[]);
+const ranges={};
+assert.deepEqual(find('ab.zi',{match:'exact'},ranges),[1]);
+assert.deepEqual(ranges[1]['latin orthography'],[[0,5]]);
+const textIndex=prepare([{translation:'дом'},{translation:'д.м'}],'corpus');
+assert.deepEqual(lookup(textIndex,'д.м',{mode:'corpus'}),[1]);
+assert.deepEqual(sourceNames('IDS\nИсаков, 22-69\r\nИсаков, 73'),['IDS','Исаков']);
+assert.deepEqual(sourceNames('kus_2026_djwg_1953_lex1; IDS'),['Полевые данные','IDS']);
+assert.deepEqual(sourceNames(''),['Без источника']);
+console.log('PASS: dictionary masks, literal symbols, match boundaries, alphabets and source normalization');
