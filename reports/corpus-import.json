@@ -52,7 +52,15 @@
     "missing_gloss": 2,
     "missing_lemma": 2
   },
-  "linked_entries": 23,
-  "unresolved_lemmas": 74,
-  "build": "15f5e83e9082505cda57"
+  "linked_entries": 65,
+  "linked_stems": {
+    "stem+gloss": 97,
+    "gloss": 13,
+    "no-pos": 11,
+    "stem": 11,
+    "form+gloss": 1
+  },
+  "provisional_lemmas": 20,
+  "unresolved_lemmas": 23,
+  "build": "bff9fb4691393f53a6c1"
 }

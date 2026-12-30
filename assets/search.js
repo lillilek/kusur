@@ -25,7 +25,8 @@ const DICT_FIELDS = [
  {id:'english',label:'Значения EN',keys:['meaning_1_eng','meaning_2_eng'],default:true},
  {id:'grammar',label:'Грамматика',keys:['pos','glossing label']},
  {id:'forms',label:'Формы',keys:['forms']},
- {id:'examples',label:'Примеры',keys:['example_1_cyr','example_1_rus','example_2_cyr','example_2_rus']},
+ {id:'exampleText',label:'Кусурский текст',keys:['example_1_cyr','example_2_cyr']},
+ {id:'exampleTranslation',label:'Перевод примера',keys:['example_1_rus','example_2_rus'],ru:true},
  {id:'comment',label:'Примечания',keys:['comment']},
  {id:'literary',label:'Литературный вариант',keys:['в лит.варианте']},
  {id:'origin',label:'Происхождение',keys:['происхождение']},
@@ -51,32 +52,103 @@ function plain(value,group,ignoreMarks=false){
 }
 function prepare(rows,mode='dictionary'){
  const spec=fields(mode);
- return rows.map((row,index)=>({index,row,fileId:row.fileId,values:spec.map(group=>({id:group.id,word:!!group.word,items:group.keys.map(k=>String(row[k]??'')).filter(v=>v.length).map(value=>({plain:[plain(value,group,false),plain(value,group,true)],regex:[value.normalize('NFC'),withoutMarks(value)]}))}))}));
+ return rows.map((row,index)=>({index,row,fileId:row.fileId,values:spec.map(group=>({
+  group,
+  items:group.keys.filter(key=>row[key]).map(key=>{
+   const value=String(row[key]).normalize('NFC');
+   return {key,plain:[plain(value,group,false),plain(value,group,true)],regex:[value,withoutMarks(value)]};
+  })
+ }))}));
 }
-function search(index,query,{mode='dictionary',selected=fields(mode).filter(f=>f.default).map(f=>f.id),ignoreMarks=false,regex=false,fileId='*'}={}){
- const allowed=new Set(selected),active=fields(mode).filter(f=>allowed.has(f.id));
- const pool=index.filter(x=>fileId==='*'||x.fileId===fileId);
- if(!active.length)return [];
- if(query==='')return pool.map(x=>x.index);
- const variant=ignoreMarks?1:0;
- if(regex){
-  // Do not normalize regex syntax, escapes, groups or character classes.
-  const re=new RegExp(query.normalize('NFC'),'iu');
-  return pool.filter(x=>x.values.some(g=>allowed.has(g.id)&&g.items.some(v=>re.test(v.regex[variant])))).map(x=>x.index);
+
+// The ordinary dictionary syntax has only two operators. Escape everything
+// else before compiling, including user-entered regexp groups and brackets.
+function pattern(query,group,options){
+ if(options.regex)return new RegExp(query.normalize('NFC'),'giu');
+ const term=plain(query.trim(),group,options.ignoreMarks);
+ if(!term)return null;
+ const mask=options.mode==='dictionary';
+ let source='',leading=false,trailing=false;
+ for(let i=0;i<term.length;i++){
+  let char=term[i];
+  if(mask && char==='\\' && ['.','*','\\'].includes(term[i+1])) char=term[++i];
+  else if(mask && char==='*'){
+   if(!i)leading=true;
+   while(term[i+1]==='*')i++;
+   trailing=i===term.length-1;
+   source+='[\\s\\S]*';
+   continue;
+  }else if(mask && char==='.'){
+   source+='[\\s\\S]';
+   continue;
+  }
+  source+=char.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  }
- query=query.trim();if(!query)return pool.map(x=>x.index);
- const queries=Object.fromEntries(active.map(g=>[g.id,plain(query,g,ignoreMarks)]));
+ const match=options.match||'contains';
+ const start=match==='start'||match==='exact'||(match==='contains'&&trailing&&!leading);
+ const end=match==='end'||match==='exact'||(match==='contains'&&leading&&!trailing);
+ return new RegExp((start?'^':'')+source+(end?'$':''),'gu');
+}
+
+// A variant or example can contain both alphabets. Leave translations,
+// glosses and metadata alone even when the headword script is restricted.
+function fitsScript(group,key,value,script){
+ if(!script||script==='both')return true;
+ if(group.id==='cyrillic'||group.id==='latin')return group.id===script;
+ if(!['variant','forms','literary','examples','exampleText'].includes(group.id)||key.endsWith('_rus'))return true;
+ return script==='latin'?!/\p{Script=Cyrillic}/u.test(value):!/\p{Script=Latin}/u.test(value);
+}
+
+function search(index,query,options={},hits){
+ const {mode='dictionary',selected=fields(mode).filter(f=>f.default).map(f=>f.id),ignoreMarks=false,regex=false,fileId='*',script}=options;
+ const pool=index.filter(x=>fileId==='*'||x.fileId===fileId);
+ if(!selected.length)return [];
+ const allowed=new Set(selected);
+ if(mode==='dictionary'&&allowed.has('examples')){
+  allowed.add('exampleText');
+  allowed.add('exampleTranslation');
+ }
+ if(!(regex?query:query.trim()))return pool.map(x=>x.index);
+ const variant=ignoreMarks?1:0;
+ const patterns=new Map(fields(mode).filter(g=>allowed.has(g.id)).map(g=>[g.id,pattern(query,g,{...options,mode})]));
  const buckets=[[],[],[],[]];
- for(const item of pool){let rank=4;
-  for(const group of item.values){const q=queries[group.id];if(!q)continue;
-   for(const value of group.items){const s=value.plain[variant];if(!s.includes(q))continue;
-    const score=mode==='dictionary'&&group.word?(s===q?0:s.startsWith(q)?1:2):3;
-    rank=Math.min(rank,score);
+ for(const item of pool){
+  let rank=4;
+  const ranges={};
+  for(const {group,items} of item.values){
+   const re=patterns.get(group.id);
+   if(!re)continue;
+   for(const value of items){
+    const text=(regex?value.regex:value.plain)[variant];
+    const spans=[];
+    for(const m of text.matchAll(re)){
+     if(mode==='dictionary'&&!fitsScript(group,value.key,m[0],script))continue;
+     const score=mode==='dictionary'&&!regex&&group.word?(m[0]===text?0:m.index===0?1:2):3;
+     rank=Math.min(rank,score);
+     if(!hits)break;
+     if(m[0])spans.push([m.index,m.index+m[0].length]);
+    }
+    if(spans.length)ranges[value.key]=originalOffsets(item.row[value.key],text,spans,group,ignoreMarks,regex);
    }
   }
-  if(rank<4)buckets[rank].push(item.index);
+  if(rank<4){
+   buckets[rank].push(item.index);
+   if(hits)hits[item.index]=ranges;
+  }
  }
  return buckets.flat();
+}
+
+// Map positions in normalized text back to the NFC string used by CorpusRender.
+function originalOffsets(raw,text,spans,group,ignoreMarks,regex){
+ raw=raw.normalize('NFC');
+ if(raw.length===text.length&&!/\p{M}/u.test(raw))return spans;
+ const map=[];
+ for(const m of raw.matchAll(/\P{M}\p{M}*|\p{M}/gu)){
+  const piece=regex?(ignoreMarks?withoutMarks(m[0]):m[0]):plain(m[0],group,ignoreMarks);
+  for(let i=0;i<piece.length;i++)map.push([m.index,m.index+m[0].length]);
+ }
+ return spans.filter(([a,b])=>map[a]&&map[b-1]).map(([a,b])=>[map[a][0],map[b-1][1]]);
 }
 root.KusurSearch={parseCSV,fields,plain,withoutMarks,withoutStress,prepare,search};
 if(typeof module!=='undefined')module.exports=root.KusurSearch;

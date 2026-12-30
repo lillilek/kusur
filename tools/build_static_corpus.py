@@ -14,6 +14,7 @@ import sys
 import unicodedata as ud
 import uuid
 from collections import Counter, defaultdict
+from functools import lru_cache
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -170,15 +171,76 @@ def dictionary(root):
         ids.add(row['entry_id'])
     return rows, csv_text(rows, columns)
 
+def stem_key(value):
+    # Keep ejective contrasts, unlike the permissive full-text search.
+    value = re.sub(r"['’‘ʼʹ′＇`´]", 'ʼ', value)
+    value = ud.normalize('NFD', value.casefold())
+    value = re.sub(r'[\u0300\u0301]', '', value)
+    return ud.normalize('NFC', value).strip(' -=*').replace('-', '').replace('Ӏ', 'ӏ')
+
+
+def gloss_key(value):
+    # Compare complete senses. OBL etc. may be attached to a lexical gloss.
+    value = re.sub(r'(?:\.[A-Z]+|<[A-Z]+>|(?<=[а-яё])[12])+$', '', value.strip(), flags=re.UNICODE)
+    value = value.strip(' «»‘’"').replace('_', ' ').casefold().replace('ё', 'е')
+    value = ud.normalize('NFC', re.sub(r'[\u0300\u0301]', '', ud.normalize('NFD', value)))
+    return ' '.join(value.split())
+
+
+@lru_cache(maxsize=1)
+def aspect_partners():
+    """Direct Russian aspect partners from the bundled OpenRussian extract."""
+    path = Path(__file__).resolve().parent / 'resources' / 'ru-aspect.tsv'
+    partners = defaultdict(set)
+    with path.open(encoding='utf-8', newline='') as f:
+        for row in csv.DictReader(f, delimiter='\t'):
+            imp, perf = gloss_key(row['imperfective']), gloss_key(row['perfective'])
+            if imp != perf:
+                partners[imp].add(perf)
+                partners[perf].add(imp)
+    return {verb: frozenset(values) for verb, values in partners.items()}
+
+
+def dictionary_stems(row, pos):
+    for field in ('latin orthography', 'cyrillic orthography', 'variant', 'forms'):
+        for raw in re.split(r'[,;\n]', row.get(field, '')):
+            raw = raw.strip()
+            if not raw or ' ' in raw:
+                continue
+            yield stem_key(raw)
+            if field not in ('latin orthography', 'variant'):
+                continue
+            # Candidate stems only. Do not equate arbitrary substrings or
+            # infer a transliteration for unpaired Cyrillic forms.
+            form = ud.normalize('NFC', re.sub('[\u0300\u0301]', '', ud.normalize('NFD', raw.casefold())))
+            if 'verb' in pos:
+                # Include the initial element of a complex -b-uzi verb.
+                if form.endswith('-b-uzi'):
+                    yield stem_key(form[:-6])
+                base = re.sub(r'^b-', '', form)
+                yield stem_key(base)
+                infinitive = re.fullmatch(r'(.+?)-?(?:zi|si)', base)
+                if infinitive:
+                    yield stem_key(infinitive[1])
+            if 'adj' in pos or 'pron' in pos:
+                yield stem_key(re.sub(r'-(?:ab|b)(?:-i)?$', '', form))
+            if 'num' in pos:
+                yield stem_key(re.sub(r'-?gu$', '', form))
+
+
 def link_entries(root, docs, entries):
-    index = defaultdict(set)
     byid = {r['entry_id']: r for r in entries}
-    # Existing paired Latin/Cyrillic spellings are the only transliteration witnesses.
-    for row in entries:
-        for field in ('latin orthography', 'cyrillic orthography', 'variant', 'forms'):
-            for form in re.split(r'[,;\n]', row.get(field, '')):
-                if form.strip():
-                    index[norm(form)].add(row['entry_id'])
+    forms, meanings, tags = defaultdict(set), defaultdict(set), {}
+    for eid, row in byid.items():
+        tags[eid] = {category(tag) for tag in row['pos'].split('/') if tag.strip() not in ('', '?')}
+        for form in dictionary_stems(row, tags[eid]):
+            if form and form != '?':
+                forms[form].add(eid)
+        for field in ('meaning_1_rus', 'meaning_2_rus'):
+            for meaning in re.split(r'[,;]', row.get(field, '')):
+                if gloss_key(meaning):
+                    meanings[gloss_key(meaning)].add(eid)
+
     manual_rows, _ = read_csv(root / 'data/corpus-links.csv')
     manual = {}
     for row in manual_rows:
@@ -189,37 +251,105 @@ def link_entries(root, docs, entries):
         if key in manual and manual[key] != entry:
             raise ValueError('Конфликт ручных соответствий: ' + str(key))
         manual[key] = entry
-    pending, examples = {}, defaultdict(set)
+
+    # Pool attested allomorphs for one FLEx lexeme, never across homographs.
+    groups = defaultdict(list)
+    prefixed = set()
     for doc in docs:
         for sentence in doc['sentences']:
             for word in sentence['w']:
                 for analysis in word['a']:
                     stems = [m for m in analysis if m['type'] in ('root', 'stem')]
                     for m in stems:
-                        lemma, pos, gloss = m['l'], category(word['p'] or m['p']), m['g']
-                        key = (norm(lemma), pos, gloss.strip(), m['homograph'])
-                        if not lemma:
-                            continue
-                        candidates = set(index.get(norm(lemma), set()))
-                        if len(stems) == 1:
-                            candidates |= index.get(norm(word['f']), set())
-                        compatible = set()
-                        for eid in candidates:
-                            row = byid[eid]
-                            meanings = [v.strip(' «»‘’\"') for field in ('meaning_1_rus', 'meaning_2_rus') for v in re.split('[,;]', row.get(field, ''))]
-                            if pos and category(row['pos']) == pos and gloss != '?' and any(norm(gloss) == norm(v) for v in meanings if v):
-                                compatible.add(eid)
-                        if key in manual:
-                            m['entry'] = manual[key]
-                        elif len(compatible) == 1 and not m['homograph']:
-                            m['entry'] = next(iter(compatible))
-                        else:
-                            pending[key] = {'lemma': lemma, 'pos': pos, 'gloss': gloss, 'homograph': m['homograph'],
-                                            'candidates': ';'.join(sorted(compatible or candidates)),
-                                            'reason': 'homograph' if m['homograph'] else 'ambiguous' if len(compatible) > 1 else 'needs_review'}
-                        if m['entry']:
-                            examples[m['entry']].add(sentence['id'])
-    return dict(sorted((k, sorted(v)) for k, v in examples.items())), sorted(pending.values(), key=lambda x: (x['lemma'], x['pos'], x['gloss'], x['homograph']))
+                        m['entry'] = ''
+                        m.pop('link', None)
+                        lemma = m['l'] or m['f']
+                        pos = category(m['p'] or word['p'])
+                        key = (stem_key(lemma), pos, m['g'].strip(), m['homograph'])
+                        if any(part['type'] == 'prefix' and stem_key(part['f']) in ('b', 'j', 'w', 'l')
+                               for part in analysis):
+                            prefixed.add(key)
+                        groups[key].append((sentence['id'], m, word, len(stems)))
+
+    pending, examples = [], defaultdict(set)
+    for (stem, pos, gloss, hn), occurrences in groups.items():
+        first = occurrences[0][1]
+        lemma = first['l'] or first['f']
+        key = (norm(lemma), pos, gloss, hn)
+        # Older manual rows could use the POS of the whole word.
+        old_keys = {(key[0], category(w['p'] or m['p']), gloss, hn) for _, m, w, _ in occurrences}
+        fallback = {manual[k] for k in old_keys if k in manual}
+        if key not in manual and len(fallback) > 1:
+            raise ValueError('Конфликт ручных соответствий: ' + str(key))
+        if key in manual or fallback:
+            entry = manual[key] if key in manual else next(iter(fallback))
+            for sid, m, _, _ in occurrences:
+                m['entry'] = entry
+                if entry:
+                    m['link'] = 'manual'
+                    examples[entry].add(sid)
+            continue
+
+        primary = forms[stem]
+        # An unhyphenated initial b can be a class marker, but only try
+        # this reading with independent evidence from the FLEx analysis.
+        class_forms = set()
+        if pos == 'verb' and (stem, pos, gloss, hn) in prefixed:
+            class_forms = forms['b' + stem]
+        surfaces, whole = set(), set()
+        for _, m, w, size in occurrences:
+            surfaces.update(forms[stem_key(m['f'])])
+            if size == 1:
+                whole.update(forms[stem_key(w['f'])])
+        russian = gloss_key(gloss)
+        sense = meanings[russian] if gloss not in ('', '?') else set()
+        paired = set()
+        if pos == 'verb':
+            for partner in aspect_partners().get(russian, ()):
+                for eid in meanings.get(partner, ()):
+                    # An untagged headword can be read as an infinitive only
+                    # with independent evidence from the stem and the gloss.
+                    if not tags[eid] and stem in dictionary_stems(byid[eid], {'verb'}):
+                        primary = primary | {eid}
+                    if eid in primary or eid in class_forms or eid in surfaces:
+                        paired.add(eid)
+        candidates = primary | class_forms | surfaces | whole | sense
+        same_pos = {eid for eid in candidates if pos and pos in tags[eid]}
+        missing_pos = {eid for eid in candidates if not tags[eid] or not pos}
+        # Prefer the citation stem to a short or ambiguous surface allomorph.
+        levels = [
+            ('stem+gloss', primary & sense & same_pos),
+            ('stem+gloss', class_forms & sense & same_pos),
+            ('stem+gloss', surfaces & sense & same_pos),
+            ('form+gloss', whole & sense & same_pos),
+            # A literal dictionary sense outranks an aspect partner.
+            # Never feed aspect partners into the gloss-only fallback.
+            ('stem+gloss', primary & paired & same_pos),
+            ('stem+gloss', class_forms & paired & same_pos),
+            ('stem+gloss', surfaces & paired & same_pos),
+            ('no-pos', (primary | surfaces | whole) & sense & missing_pos),
+            ('no-pos', paired & missing_pos),
+        ]
+        if not hn:
+            levels.extend([
+                ('stem', primary & same_pos),
+                ('stem', class_forms & same_pos),
+                ('stem', surfaces & same_pos),
+                ('gloss', sense & same_pos),
+            ])
+        reason, best = next(((why, ids) for why, ids in levels if ids), ('', set()))
+        if len(best) == 1:
+            entry = next(iter(best))
+            for sid, m, _, _ in occurrences:
+                m['entry'] = entry
+                m['link'] = reason
+                examples[entry].add(sid)
+        else:
+            pending.append({'lemma': lemma, 'pos': pos, 'gloss': gloss, 'homograph': hn,
+                            'candidates': ';'.join(sorted(best or candidates)),
+                            'reason': 'ambiguous' if best else 'homograph' if hn else 'needs_review'})
+    return dict(sorted((k, sorted(v)) for k, v in examples.items())), sorted(pending, key=lambda x: (x['lemma'], x['pos'], x['gloss'], x['homograph']))
+
 
 def publish(files):
     """Validate everything first; stage all files; rollback ordinary I/O failures."""
@@ -304,13 +434,53 @@ def build(paths, root=ROOT):
                         counts['missing_gloss'] += m['g'] == '?'
                         counts['missing_lemma'] += not bool(m['l'])
     corpus = {'version': 1, 'texts': docs, 'stats': dict(counts), 'examples': examples, 'glossary': glossrows}
+    return save_reader(root, corpus, entries, reports, unresolved, {
+        root / 'data/Kusur_dict.csv': dict_csv,
+        root / 'data/glossary.csv': csv_text(glossrows, ['глосса', 'пояснение']),
+    })
+
+
+def relink(root=ROOT):
+    # Reuse the published, already parsed analyses. No private XML required.
+    corpus = json.loads((root / 'data/static-corpus.json').read_text(encoding='utf-8'))
+    report = json.loads((root / 'reports/corpus-import.json').read_text(encoding='utf-8'))
+    current = corpus.pop('build')
+    if current != report['build'] or digest(corpus)[:20] != current:
+        raise ValueError('Корпус и отчёт не соответствуют последней сборке.')
+    entries, dict_csv = dictionary(root)
+    corpus['examples'], unresolved = link_entries(root, corpus['texts'], entries)
+    return save_reader(root, corpus, entries, report['files'], unresolved,
+                       {root / 'data/Kusur_dict.csv': dict_csv})
+
+
+def save_reader(root, corpus, entries, reports, unresolved, files):
     corpus['build'] = digest(corpus)[:20]
-    report = {'files': reports, 'total': dict(counts), 'linked_entries': len(examples), 'unresolved_lemmas': len(unresolved), 'build': corpus['build']}
+    examples, counts = corpus['examples'], corpus['stats']
+    byid = {r['entry_id']: r for r in entries}
+    review = {}
+    links = Counter()
+    for doc in corpus['texts']:
+        for sentence in doc['sentences']:
+            for word in sentence['w']:
+                for m in (part for a in word['a'] for part in a if part.get('entry')):
+                    links[m['link']] += 1
+                    if m['link'] not in ('gloss', 'stem', 'no-pos'):
+                        continue
+                    row = byid[m['entry']]
+                    key = (m['l'] or m['f'], category(m['p'] or word['p']), m['g'], m['homograph'], m['entry'])
+                    review[key] = dict(zip(('lemma', 'pos', 'gloss', 'homograph', 'entry_id'), key),
+                                       reason=m['link'], headword=row['latin orthography'],
+                                       meaning=row.get('meaning_1_rus', ''), meaning2=row.get('meaning_2_rus', ''))
+    files[root / 'reports/corpus-provisional.csv'] = csv_text(
+        [review[key] for key in sorted(review)],
+        ['lemma', 'pos', 'gloss', 'homograph', 'entry_id', 'reason', 'headword', 'meaning', 'meaning2'])
+
+    report = {'files': reports, 'total': dict(counts), 'linked_entries': len(examples), 'linked_stems': dict(links),
+              'provisional_lemmas': len(review), 'unresolved_lemmas': len(unresolved), 'build': corpus['build']}
     js = lambda x: json.dumps(x, ensure_ascii=False, indent=2) + '\n'
-    files = {root / 'data/Kusur_dict.csv': dict_csv,
-             root / 'data/glossary.csv': csv_text(glossrows, ['глосса', 'пояснение']),
-             root / 'reports/corpus-import.json': js(report),
-             root / 'reports/corpus-unresolved.csv': csv_text(unresolved, ['lemma', 'pos', 'gloss', 'homograph', 'candidates', 'reason'])}
+    files[root / 'reports/corpus-import.json'] = js(report)
+    files[root / 'reports/corpus-unresolved.csv'] = csv_text(
+        unresolved, ['lemma', 'pos', 'gloss', 'homograph', 'candidates', 'reason'])
     if not (root / 'data/corpus-links.csv').exists():
         files[root / 'data/corpus-links.csv'] = csv_text([], ['lemma', 'pos', 'gloss', 'homograph', 'entry_id'])
     # Single reader bundle switched last, never partial texts or stale removed examples.
@@ -322,9 +492,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exports', nargs='*', type=Path)
     parser.add_argument('--refresh-inputs', action='store_true', help='Подтвердить изменение набора файлов в .private/texts')
+    parser.add_argument('--relink', action='store_true', help='Пересчитать связи словаря по готовому static-corpus.json')
     args = parser.parse_args()
+    if args.relink and (args.exports or args.refresh_inputs):
+        parser.error('--relink используется без экспортов и --refresh-inputs')
     manifest = ROOT / '.private/texts/inputs.json'
     try:
+        if args.relink:
+            print(json.dumps(relink(), ensure_ascii=False, indent=2))
+            return 0
         paths = args.exports or sorted(p for p in manifest.parent.glob('*') if p.suffix.lower() in ('.xml', '.flextext'))
         if not args.exports and manifest.exists() and not args.refresh_inputs:
             expected = json.loads(manifest.read_text(encoding='utf-8'))

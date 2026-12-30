@@ -11,23 +11,12 @@
     $('site-header').innerHTML = `<div class="header-inner">
  ${SiteUI.brand(mode === 'corpus' ? 'texts' : mode)}
  <div class="search-row"><label class="sr-only" for="query">Поиск по выбранным столбцам</label><input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="${mode === 'dictionary' ? 'Слово, вариант или перевод' : 'Латиница, кириллица, перевод или примечание'}"><button id="clear" type="button">Очистить</button></div>
- <div class="filter-row"><span class="filter-title" id="field-label">Искать в:</span><div class="field-options" role="group" aria-labelledby="field-label">${spec.map((f) => `<label><input class="search-field" type="checkbox" value="${f.id}" ${f.default ? 'checked' : ''}> ${f.label}</label>`).join('')}</div><button class="small" id="select-all" type="button">Все</button><button class="small" id="select-none" type="button">Снять все</button></div>
- <div class="settings-row"><div class="settings"><label title="á = a, š = s; й и и остаются разными. Отображаемый текст не меняется."><input id="ignore-marks" type="checkbox"> Не учитывать диакритику</label><label><input id="regex" type="checkbox"> Регулярное выражение</label><button class="help-button" id="open-help" type="button" aria-haspopup="dialog" aria-label="Подсказки по поиску и регулярным выражениям">?</button></div>${
-   mode === 'dictionary'
-     ? `
- <div class="settings">
-  <select id="pos-filter" aria-label="Часть речи"><option value="">Все части речи</option></select>
-  <select id="content-filter" aria-label="Состав статьи">
-   <option value="">Все статьи</option>
-   <option value="corpus">С примерами из корпуса</option>
-   <option value="examples">Со словарными примерами</option>
-   <option value="forms">С формами</option>
-   <option value="variant">С вариантами</option>
-   <option value="literary">С литературным вариантом</option>
-  </select>
- </div>`
-     : `<label class="scope"><span class="sr-only">Фильтр по тексту</span><select id="file-filter"></select></label>`
- }</div>
+${
+  mode === 'dictionary'
+    ? $('dictionary-controls').innerHTML
+    : ` <div class="filter-row"><span class="filter-title" id="field-label">Искать в:</span><div class="field-options" role="group" aria-labelledby="field-label">${spec.map((f) => `<label><input class="search-field" type="checkbox" value="${f.id}" ${f.default ? 'checked' : ''}> ${f.label}</label>`).join('')}</div><button class="small" id="select-all" type="button">Все</button><button class="small" id="select-none" type="button">Снять все</button></div>
+ <div class="settings-row"><div class="settings"><label title="á = a, š = s; й и и остаются разными. Отображаемый текст не меняется."><input id="ignore-marks" type="checkbox"> Не учитывать диакритику</label><label><input id="regex" type="checkbox"> Регулярное выражение</label><button class="help-button" id="open-help" type="button" aria-haspopup="dialog" aria-label="Подсказки по поиску и регулярным выражениям">?</button></div><label class="scope"><span class="sr-only">Фильтр по тексту</span><select id="file-filter"></select></label></div>`
+}
  <div class="status-row"><span id="status" role="status" aria-live="polite">Загрузка…</span>
  <div class="exports"><button id="reset-filters" hidden>Сбросить фильтры</button>
  <button id="download-results" disabled>Скачать выдачу CSV</button>
@@ -43,6 +32,18 @@
  <tr><td><code>^б</code></td><td>Начало ячейки на б</td></tr><tr><td><code>зе$</code></td><td>Конец ячейки на зе</td></tr><tr><td><code>^дом$</code></td><td>Ячейку целиком: дом</td></tr><tr><td><code>б.*зе</code></td><td>б, затем любые символы и зе</td></tr><tr><td><code>(дом|house)</code></td><td>дом или house</td></tr><tr><td><code>[аоу]</code></td><td>Любую из букв а, о, у</td></tr><tr><td><code>[1Ӏӏ]</code></td><td>Цифру 1 или палочку</td></tr><tr><td><code>\\p{L}+</code></td><td>Одну или несколько букв любого алфавита</td></tr><tr><td><code>\\.</code></td><td>Буквальную точку</td></tr><tr><td><code>\\s+</code></td><td>Один или несколько пробельных символов</td></tr></tbody></table>
  <p>В режиме регулярных выражений дефисы, скобки, апострофы, ударения и палочка сохраняются. Если включено игнорирование диакритики, знаки снимаются <b>только с текста</b>: вводите шаблон без них (например, <code>s</code> для <code>š</code>). Сам шаблон не изменяется, чтобы сохранялся смысл скобок и других операторов.</p>
  <p><code>^</code> и <code>$</code> обозначают границы всей ячейки; <code>.</code> не включает перенос строки (для любых символов используйте <code>[\\s\\S]</code>). <code>\\b</code> ненадёжно для кириллицы: для отдельного слова можно использовать <code>(?&lt;!\\p{L})дом(?!\\p{L})</code>. Слишком долгий поиск автоматически останавливается.</p>`;
+    if (mode === 'dictionary') {
+      $('search-help').querySelector('p').outerHTML = `
+      <p>Вводите шаблон прямо в строку поиска. Для проверки выберите «Только слово».</p>
+      <table class="help-table"><tbody>
+        <tr><td><code>аб.и</code></td><td>Один символ между «аб» и «и», например «абзи».</td></tr>
+        <tr><td><code>а*и</code></td><td>Между «а» и «и» может быть сколько угодно символов, в том числе ни одного.</td></tr>
+        <tr><td><code>аб*</code> / <code>*зи</code></td><td>Начало на «аб» или конец на «зи». Крайняя звёздочка задаёт границу в режиме «Содержит».</td></tr>
+        <tr><td><code>\\.</code> / <code>\\*</code></td><td>Сама точка или звёздочка, например в «гьар***».</td></tr>
+      </tbody></table>
+      <p>Графика ограничивает поиск по кусурским написаниям. Переводы остаются доступны. Тип совпадения применяется к целому полю.</p>
+      <p>Можно оставить строку пустой. Внутри фильтра части речи или источника достаточно одного выбранного значения. Разные фильтры применяются вместе.</p>`;
+    }
     $('open-help').onclick = () => $('search-help').showModal();
     $('close-help').onclick = () => $('search-help').close();
     $('search-help').addEventListener('click', (e) => {
@@ -136,12 +137,10 @@
       job?.reject(error);
     }
   }
-  function bindSearch(rows, mode, onResults, filter = () => true) {
+  function bindSearch(rows, mode, onResults, facets) {
     const client = new SearchClient(rows, mode);
     const fields = [...document.querySelectorAll('.search-field')];
-    const controls = ['query', 'ignore-marks', 'regex', 'file-filter', 'pos-filter', 'content-filter']
-      .map($)
-      .filter(Boolean);
+    const controls = ['query', 'ignore-marks', 'regex', 'file-filter', 'match'].map($).filter(Boolean);
     const params = new URLSearchParams(location.search);
     const initial = new Map(controls.map((c) => [c, c.type === 'checkbox' ? c.checked : c.value]));
     for (const c of controls) {
@@ -150,8 +149,11 @@
       if (c.type === 'checkbox') c.checked = v === '1';
       else if (!c.options || Array.from(c.options).some((o) => o.value === v)) c.value = v;
     }
-    if (params.has('fields'))
-      for (const c of fields) c.checked = params.get('fields').split(',').includes(c.value);
+    if (params.has('fields')) {
+      const area = params.get('fields').split(',');
+      if (facets) facets.restoreArea(area);
+      else for (const c of fields) c.checked = area.includes(c.value);
+    }
     let timer,
       generation = 0,
       results = [];
@@ -175,7 +177,8 @@
           if (c.id !== 'query') custom = true;
         }
       }
-      const selected = fields.filter((c) => c.checked).map((c) => c.value);
+      const selected = fields.filter((c) => c.checked).flatMap((c) => c.value.split(','));
+      if (facets?.sync(url.searchParams)) custom = true;
       if (fields.some((c) => c.checked !== c.defaultChecked)) {
         url.searchParams.set('fields', selected.join(','));
         custom = true;
@@ -195,6 +198,8 @@
       const options = {
         mode,
         selected: syncURL(),
+        match: $('match')?.value,
+        script: facets?.script(),
         ignoreMarks: $('ignore-marks').checked,
         regex: $('regex').checked,
         fileId: $('file-filter')?.value || '*',
@@ -204,10 +209,10 @@
       try {
         const data = await client.submit($('query').value, options);
         if (!data || mine !== generation) return;
-        results = data.ids.filter((i) => filter(rows[i]));
+        results = facets ? data.ids.filter((i) => facets.matches(i)) : data.ids;
         onResults(results, data.hits);
         download.disabled = !results.length;
-        if (!options.selected.length) $('status').textContent = 'Выберите хотя бы один столбец поиска.';
+        if (!options.selected.length) $('status').textContent = 'Выберите хотя бы одно поле поиска.';
       } catch (e) {
         if (mine !== generation) return;
         onResults([], {});
@@ -231,8 +236,10 @@
         else if (clear || c.id !== 'query') c.value = def;
       }
       fields.forEach((c) => (c.checked = c.defaultChecked));
+      facets?.reset();
       update();
     }
+    facets?.bind(() => update());
     $('reset-filters').onclick = () => reset(false);
     $('reset').onclick = () => reset(true);
     $('clear').onclick = () => {

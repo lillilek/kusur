@@ -58,35 +58,12 @@
       field('comment', 'Комментарий') +
         field('в лит.варианте', 'Литературный вариант') +
         field('происхождение', 'Происхождение') +
-        field('sources', 'Источники'),
+        field('sources', 'Источники') +
+        field('swadesh_number', 'Стословник · номер') +
+        field('swadesh_concept', 'Понятие'),
     ];
     const labels = ['Слово', 'Грамматика', 'Значения', 'Примеры', 'Примечания и источники'];
     return '<tr>' + cells.map((v, i) => `<td data-label="${labels[i]}">${v}</td>`).join('') + '</tr>';
-  }
-  function filter(row) {
-    const pos = $('pos-filter').value;
-    if (
-      pos &&
-      !(row.pos || '')
-        .split('/')
-        .map((x) => x.trim())
-        .includes(pos)
-    )
-      return false;
-    switch ($('content-filter').value) {
-      case 'corpus':
-        return examples(row.entry_id).length > 0;
-      case 'examples':
-        return !!(row.example_1_cyr || row.example_1_rus || row.example_2_cyr || row.example_2_rus);
-      case 'forms':
-        return !!row.forms.trim();
-      case 'variant':
-        return !!row.variant.trim();
-      case 'literary':
-        return !!row['в лит.варианте'].trim();
-      default:
-        return true;
-    }
   }
   function append() {
     const batch = results.slice(shown, shown + 150);
@@ -135,8 +112,8 @@
             .map((s) =>
               CorpusRender.article(
                 { ...s, textId: t.id, title: t.title },
-                {},
-                { actions: false, idPrefix: id + '-' }
+                CorpusRender.entryHits(s,id),
+                { actions: false, idPrefix: id + '-', entry: id }
               )
             )
         )
@@ -151,10 +128,8 @@
       if (!rows.length || !('cyrillic orthography' in rows[0]))
         throw Error('Не найдены ожидаемые столбцы CSV');
       $('data-summary').textContent = `${rows.length} записей · исходные написания и примеры`;
-      const pos = new Set(rows.flatMap((r) => r.pos.split('/').map((x) => x.trim())).filter(Boolean));
-      for (const tag of [...pos].sort()) $('pos-filter').add(new Option(tag, tag));
-      if (!corpus) $('content-filter').querySelector('[value=corpus]').disabled = true;
-      bindSearch(rows, 'dictionary', render, filter);
+      const facets = DictionaryFilters(rows, corpus);
+      bindSearch(rows, 'dictionary', render, facets);
       SiteUI.keyboard(
         $('query'),
         [],

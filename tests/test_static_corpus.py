@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from tools.build_static_corpus import build, parse, csv_text
+from tools.build_aspect_pairs import reciprocal_pairs
+from tools.build_static_corpus import build, parse, csv_text, relink
 
 G1 = '11111111-1111-4111-8111-111111111111'
 G2 = '22222222-2222-4222-8222-222222222222'
@@ -121,9 +122,119 @@ class StaticImportTests(unittest.TestCase):
         before=path.read_bytes();build([a],self.root)
         self.assertIn(eid,self.payload()['examples']);self.assertEqual(path.read_bytes(),before)
 
-    def test_similar_word_or_shared_translation_not_linked(self):
-        a=self.export('a.xml',text().replace('>son<','>sone<'));build([a],self.root)
+    def first_stem(self):
+        return self.payload()['texts'][0]['sentences'][0]['w'][0]['a'][0][0]
+
+    def test_gloss_requires_compatible_pos_and_unique_entry(self):
+        a=self.export('a.xml',text().replace('>son<','>sone<'))
+        build([a],self.root)
+        self.assertEqual(self.first_stem()['link'],'gloss')
+        self.assertTrue(self.first_stem()['entry'])
+        self.dictionary.append({**self.dictionary[0],'latin orthography':'another'})
+        self.write_dictionary()
+        relink(self.root)
         self.assertEqual(self.payload()['examples'],{})
+        self.assertNotIn('link', self.first_stem())
+        self.dictionary=self.dictionary[:1]
+        self.dictionary[0]['pos']='verb'
+        self.write_dictionary()
+        relink(self.root)
+        self.assertEqual(self.payload()['examples'],{})
+
+    def test_form_only_and_missing_pos_are_provisional(self):
+        a=self.export('a.xml',text(gloss='время'))
+        build([a],self.root)
+        self.assertEqual(self.first_stem()['link'],'stem')
+        self.dictionary[0]['pos']=''
+        self.write_dictionary()
+        relink(self.root)
+        self.assertEqual(self.payload()['examples'],{})
+        self.dictionary[0]['meaning_1_rus']='время'
+        self.write_dictionary()
+        relink(self.root)
+        self.assertEqual(self.first_stem()['link'],'no-pos')
+
+    def test_stem_pos_and_gloss_beat_alternative_translation(self):
+        self.dictionary=[{'pos':'verb','latin orthography':v,'meaning_1_rus':'быть'}
+                         for v in ['b-uʕzi','b-aʕzi']]
+        self.write_dictionary()
+        xml=text(word='jára',gloss='быть').replace('>son</item><item type="cf" lang="av">son</item>',
+             '>á</item><item type="cf" lang="av">áʕ</item><item type="msa">verb</item>')
+        a=self.export('a.xml',xml)
+        build([a],self.root)
+        with (self.root/'data/Kusur_dict.csv').open(encoding='utf-8') as f:
+            entries=list(csv.DictReader(f))
+        self.assertEqual(self.first_stem()['entry'],entries[1]['entry_id'])
+        self.assertEqual(self.first_stem()['link'],'stem+gloss')
+        self.assertEqual(list(self.payload()['examples']),[entries[1]['entry_id']])
+        before=self.snapshot()
+        a.unlink()
+        relink(self.root)
+        self.assertEqual(before,self.snapshot())
+        (self.root/'data/corpus-links.csv').write_text('lemma,pos,gloss,homograph,entry_id\náʕ,verb,быть,,\n',encoding='utf-8')
+        relink(self.root)
+        self.assertEqual(self.payload()['examples'],{})
+        self.assertEqual(self.first_stem()['entry'],'')
+
+    def test_aspect_pairs_require_a_matching_stem_and_preserve_flex_homograph(self):
+        for stem, gloss, headword, tag, sense, hn, expected in [
+            ('áχ', 'подниматься', 'b-aχzi', 'verb', 'подняться, вставать', '2', 'stem+gloss'),
+            ('χútʼ', 'оставаться', 'χutʼzi', '', 'остаться', '', 'no-pos'),
+            ('foo', 'брать', 'foozi', 'verb', 'взять', '', 'stem+gloss'),
+            ('foo', 'купить', 'foozi', 'verb', 'покупа́ть', '', 'stem+gloss'),
+            ('foo', 'обманывать', 'foozi', 'noun', 'обмануть', '', None),
+            ('foo', 'читать', 'foozi', 'verb', 'прочесть письмо', '2', None),
+            ('foo', 'помахать', 'foozi', 'verb', 'махнуть', '2', None),
+            ('áχ', 'подниматься', 'other', 'verb', 'подняться', '', None),
+            ('áχ', 'подниматься', 'b-aχzi', 'verb', 'вынуть', '2', None),
+        ]:
+            with self.subTest(headword=headword, sense=sense):
+                self.dictionary=[{'pos':tag,'latin orthography':headword,
+                                  'meaning_1_rus':'другое','meaning_2_rus':sense}]
+                self.write_dictionary()
+                xml=text(gloss=gloss).replace('>son<', '>'+stem+'<').replace('>noun<','>verb<')
+                xml=xml.replace('<morph type="root">', f'<morph type="root"><item type="hn">{hn}</item>')
+                build([self.export('a.xml',xml)],self.root)
+                m=self.first_stem()
+                self.assertEqual((m['g'],m['homograph'],m.get('link')),(gloss,hn,expected))
+
+    def test_multiple_aspect_partners_and_literal_precedence(self):
+        self.dictionary = [{'pos': 'verb', 'latin orthography': 'sonzi', 'meaning_1_rus': sense,
+                            'entry_id': eid} for sense, eid in [('прочитать', 'a'), ('прочесть', 'b')]]
+        self.write_dictionary()
+        xml = text(gloss='читать').replace('>noun<', '>verb<')
+        build([self.export('a.xml', xml)], self.root)
+        self.assertEqual(self.payload()['examples'], {})
+        self.dictionary.append({**self.dictionary[0], 'meaning_1_rus': 'читать', 'entry_id': 'c'})
+        self.write_dictionary()
+        relink(self.root)
+        self.assertEqual(self.first_stem()['entry'], 'c')
+
+    def test_reciprocal_aspect_pairs_only(self):
+        rows = [
+            {'bare': 'читать', 'aspect': 'imperfective', 'partner': 'прочита́ть; прочесть,почитать'},
+            {'bare': 'прочитать', 'aspect': 'perfective', 'partner': 'читать'},
+            {'bare': 'прочесть', 'aspect': 'perfective', 'partner': 'читать'},
+            {'bare': 'почитать', 'aspect': 'both', 'partner': 'читать'},
+            {'bare': 'пойти', 'aspect': 'perfective', 'partner': '-'},
+        ]
+        self.assertEqual(set(reciprocal_pairs(rows)), {('читать', 'прочитать'), ('читать', 'прочесть')})
+
+    def test_incompatible_pos_cannot_be_rescued_by_stem_and_meaning(self):
+        self.dictionary[0]['pos']='verb'
+        self.write_dictionary()
+        build([self.export('a.xml',text())],self.root)
+        self.assertEqual(self.payload()['examples'],{})
+
+    def test_relink_rejects_modified_bundle(self):
+        build([self.export('a.xml',text())],self.root)
+        data=self.payload()
+        data['texts'][0]['title']='edited'
+        (self.root/'data/static-corpus.json').write_text(json.dumps(data),encoding='utf-8')
+        before=self.snapshot()
+        with self.assertRaises(ValueError):
+            relink(self.root)
+        self.assertEqual(before,self.snapshot())
 
     def test_io_failure_rolls_back(self):
         a=self.export('a.xml',text());build([a],self.root);before=self.snapshot()
