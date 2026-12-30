@@ -32,9 +32,11 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
      assert.equal(await page.locator('figcaption').innerText(),'кутан Камбулат, март 2026');
      assert(await page.evaluate(()=>{
       const photo=document.querySelector('.panorama');
-      return Math.abs(photo.height-photo.width*photo.naturalHeight/photo.naturalWidth)<1 &&
+      const style=getComputedStyle(photo);
+      return style.objectFit==='cover' && style.objectPosition==='50% 0%' &&
+       Math.abs(photo.height-photo.width*photo.naturalHeight/photo.naturalWidth/2)<1 &&
        document.querySelector('figcaption').getBoundingClientRect().bottom<=document.querySelector('.welcome h1').getBoundingClientRect().top;
-     }), 'Full photo above text at '+width);
+     }), 'Top half of photo above text at '+width);
      assert.equal(await page.locator('.project-intro p').count(),2);
      assert.equal(await page.locator('.directory h2').count(),4);
      assert.equal(await page.locator('.directory p').count(),0);

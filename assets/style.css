@@ -439,6 +439,9 @@ code {
 .panorama {
   width: 100%;
   height: auto;
+  aspect-ratio: 1800 / 597;
+  object-fit: cover;
+  object-position: center top;
   display: block;
   border-radius: 4px;
 }
