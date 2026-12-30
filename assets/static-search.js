@@ -4,6 +4,7 @@
 (function(root){
 'use strict';
 const fields=['w','s','l','f','g','p','r'];
+const isBase=typeof module==='undefined'?root.isLexicalBase:require('./frequencies.js').isLexicalBase;
 function fold(text,field,o){
  if(o.regex)return o.marks?KusurSearch.withoutMarks(text):text.normalize('NFC');
  return KusurSearch.plain(text,typeof field==="object"?field:{id:field,word:['w','s','l','f'].includes(field),ru:field==='r'},o.marks);
@@ -60,6 +61,9 @@ function sequence(analysis,query,o){
 }
 function search(docs,o){
  const result=[],selected=new Set(o.fields||fields),a=o.advanced||{};
+ // Lexemes use the lemma tier for both matching and highlighting.
+ const lexemesOnly=selected.has('lexeme')&&!selected.has('l');
+ if(lexemesOnly)selected.add('l');
  if(o.regex&&o.q)new RegExp(o.q,'giu');
  const advanced=!!(a.aw||a.al||a.ap||a.af||a.ag||a.second);
  const low=Number(a.lo||0),high=Number(a.hi||0);
@@ -97,7 +101,9 @@ function search(docs,o){
   s.w.forEach((w,j)=>{
    check('w'+j,'w',w.f);check('p'+j,'p',w.p);
    w.a.forEach((an,ai)=>an.forEach((m,mi)=>{
-    for(const field of ['f','g','l','p'])check(field+j+'.'+ai+'.'+mi,field,m[field]||'');
+    const key=j+'.'+ai+'.'+mi;
+    for(const field of ['f','g','p'])check(field+key,field,m[field]||'');
+    if(!lexemesOnly||(!w.punct&&isBase(m)))check('l'+key,'l',m.l||'');
    }));
   });
   if(!selected.size||!simple)continue;

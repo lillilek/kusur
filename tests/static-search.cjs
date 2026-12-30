@@ -40,7 +40,18 @@ assert.equal(frequencies([doc],'l').counts.get('root'),1,'one word, multiple ana
 assert.equal(frequencies([doc],'w').tokens,2,'punctuation is not a token');
 assert.equal(spans('b-aʕá','w','baʕa',{whole:true}),null);
 assert.deepEqual(spans('-PL','g','PL',{whole:true}),[[1,3]]);
-for(const field of ['g','w','l']){
+const lexicalDoc={...doc,w:[
+ {f:'abc',a:[[{type:'root',l:'a'},{type:'stem',l:'b'},{type:'suffix',l:'c'}],
+             [{type:'stem',l:'a',entry:'different'},{type:'enclitic',l:'d'}]]},
+ {f:'ba',a:[[{type:'prefix',l:'a'},{type:'root',l:'b'},{type:'stem',l:'?'}]]},
+ {f:'?',punct:true,a:[[{type:'root',l:'a'}]]}
+]};
+assert.deepEqual([...frequencies([lexicalDoc],'lexeme').counts],[['a',1],['b',2]]);
+const lexicalMatches=search([lexicalDoc],{...opts,whole:true,q:'a',fields:['lexeme']});
+assert.deepEqual(Object.keys(lexicalMatches[0][1]),['l0.0.0','l0.1.0']);
+assert.equal(search([lexicalDoc],{...opts,whole:true,q:'c',fields:['lexeme']}).length,0);
+assert.equal(search([lexicalDoc],{...opts,whole:true,q:'c',fields:['lexeme','l']}).length,1);
+for(const field of ['g','w','l','lexeme']){
  const {counts,tokens}=frequencies(sentences,field);
  assert.equal(tokens,stats.words);
  for(const [term,count] of counts){

@@ -1,5 +1,5 @@
 'use strict';
-importScripts('search.js','static-search.js');
+importScripts('search.js','frequencies.js','static-search.js');
 onmessage=({data})=>{
  if(data.notifyStart)postMessage({type:'started'});
  try{postMessage({result:KusurCorpusSearch.search(data.docs,data.options)});}

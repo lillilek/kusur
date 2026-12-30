@@ -1,4 +1,15 @@
 'use strict';
+function isLexicalBase(morph) {
+  return morph.type === 'root' || morph.type === 'stem';
+}
+
+function frequencyValues(word, field) {
+  if (field === 'w') return [word.f];
+  const morphs = word.a.flat();
+  if (field === 'lexeme') return morphs.filter(isLexicalBase).map((m) => m.l);
+  return morphs.map((m) => m[field]);
+}
+
 // Each token contributes at most once to each value, including ambiguous analyses.
 function frequencies(sentences, field) {
   const counts = new Map();
@@ -7,7 +18,7 @@ function frequencies(sentences, field) {
     for (const word of sentence.w) {
       if (word.punct) continue;
       tokens++;
-      const values = field === 'w' ? [word.f] : word.a.flat().map((m) => m[field]);
+      const values = frequencyValues(word, field);
       const unique = new Set(
         values.map((value) => {
           const term = (value || '').normalize('NFC').trim();
@@ -21,4 +32,7 @@ function frequencies(sentences, field) {
   }
   return { counts, tokens };
 }
-if (typeof module !== 'undefined') module.exports = frequencies;
+if (typeof module !== 'undefined') {
+  module.exports = frequencies;
+  module.exports.isLexicalBase = isLexicalBase;
+}

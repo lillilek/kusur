@@ -6,7 +6,7 @@
   SiteUI.footer();
   SiteUI.observe();
   const params = new URLSearchParams(location.search);
-  const labels = { w: 'Словоформа', l: 'Лемма', g: 'Глосса' };
+  const labels = { w: 'Словоформа', lexeme: 'Лексема', l: 'Лемма', g: 'Глосса' };
   const sides = ['left', 'right'];
   let rows, views, shown, scale;
   const number = new Intl.NumberFormat('ru', { maximumFractionDigits: 1 });
