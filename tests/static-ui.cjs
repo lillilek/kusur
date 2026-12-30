@@ -29,7 +29,7 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
     await page.goto(origin+'/'+filename);
     if(filename==='index.html'){
      await page.waitForFunction(()=>document.querySelector('#entries').textContent && document.querySelector('.panorama').naturalWidth>0);
-     assert.equal(await page.locator('figcaption').innerText(),'кутан Камбулат, март 2026');
+     assert.equal(await page.locator('figcaption').innerText(),'кутан Камбулат, апрель 2026');
      assert(await page.evaluate(()=>{
       const photo=document.querySelector('.panorama');
       const style=getComputedStyle(photo);
@@ -43,9 +43,11 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
      assert.deepEqual(await page.locator('.directory span').evaluateAll(nodes=>nodes.map(n=>n.id)),['entries','sentences']);
     }else if(filename==='about.html'){
      assert.equal(await page.locator('nav [aria-current="page"]').textContent(),'О нас');
-     assert.equal(await page.locator('.participants li').count(),10);
-     const surnames=await page.locator('.participants li').evaluateAll(items=>
-       items.map(item=>item.firstChild.textContent.trim().split(/\s+/).pop()));
+     const [leader,...participants]=await page.locator('.participants li').allTextContents();
+     assert.equal(leader,'Руководитель проекта — Константин Филатов*^');
+     assert.equal(participants.length,9);
+     assert(participants.includes('Варя Николаева*') && participants.includes('Лиля Файзеева*'));
+     const surnames=participants.map(name=>name.replace(/[*^]+$/, '').split(/\s+/).pop());
      assert.deepEqual(surnames,[...surnames].sort((a,b)=>a.localeCompare(b,'ru')));
      assert.deepEqual(await page.locator('.contacts a').evaluateAll(links=>links.map(a=>a.href)),
        ['mailto:lilya.fayzeeva@yandex.ru','mailto:diana.khayaleeva@gmail.com']);
