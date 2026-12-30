@@ -44,6 +44,9 @@ const root=path.resolve(__dirname,'..'),payload=JSON.parse(fs.readFileSync(path.
     }else if(filename==='about.html'){
      assert.equal(await page.locator('nav [aria-current="page"]').textContent(),'О нас');
      assert.equal(await page.locator('.participants li').count(),10);
+     const surnames=await page.locator('.participants li').evaluateAll(items=>
+       items.map(item=>item.firstChild.textContent.trim().split(/\s+/).pop()));
+     assert.deepEqual(surnames,[...surnames].sort((a,b)=>a.localeCompare(b,'ru')));
      assert.deepEqual(await page.locator('.contacts a').evaluateAll(links=>links.map(a=>a.href)),
        ['mailto:lilya.fayzeeva@yandex.ru','mailto:diana.khayaleeva@gmail.com']);
     }else await settled();
